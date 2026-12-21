@@ -5,6 +5,7 @@ import type { AnswerRecord, PublicQuestion, QuestionRecord } from './types'
 import { Badge, T, formatClock, kindLabel, optionLetter, timeValue } from './ui'
 import type { Tone } from './ui'
 import { QuestionPrompt } from './AnswerForm'
+import { answerStatus } from './answer-status'
 
 export interface Verdict {
   label: string
@@ -137,9 +138,9 @@ function HistoryItem(props: HistoryItemProps) {
   const q: PublicQuestion = record.question && typeof record.question === 'object'
     ? record.question
     : { id: record.questionId || '', kind: 'ask', question: '', mode: 'text', options: [] }
-  const verdict = verdictOf(answer)
-  const verdictTone: Tone = answer ? verdict.tone : (waiting ? 'info' : 'neutral')
-  const verdictLabel = answer ? verdict.label : (waiting ? '等待作答' : '未作答')
+  const status = answerStatus(record, waiting ? record.callId : null)
+  const verdictTone: Tone = status.tone
+  const verdictLabel = status.label
   const questionText = typeof q.question === 'string' && q.question ? q.question : '（题目文本缺失）'
   const summaryStyle: CSSProperties = {
     display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',

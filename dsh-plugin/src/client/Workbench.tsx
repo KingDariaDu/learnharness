@@ -10,6 +10,7 @@ import { PracticePanel } from './PracticePanel'
 import { GraphPanel } from './GraphPanel'
 import { PromptsPanel } from './PromptsPanel'
 import { SettingsPanel } from './SettingsPanel'
+import { openAnswerSidebar } from './answer-sidebar'
 import {
   Badge, Button, ErrorNote, Hint, T, cardStyle, formatClock, formatUnknown, modeLabel,
   phaseLabel, sectionTitle,
@@ -340,6 +341,11 @@ export function LearnHarnessView(props: { sessionId?: string }) {
       h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 8 } },
         h('h3', { style: sectionTitle }, '答题历史'),
         h(Badge, { tone: 'neutral' }, String(questionsCount)),
+        h(Button, {
+          variant: 'secondary', title: '在 DSH 右侧边栏打开本会话答题记录，聊天时也能随时查看',
+          onClick: () => { openAnswerSidebar(sessionId) },
+          style: { marginLeft: 'auto', padding: '3px 10px', fontSize: 12 },
+        }, '在侧栏查看'),
       ),
       h(HistoryPanel, { questions: state.questions, pendingCallId: pendingCallId || null }),
     ),

@@ -844,6 +844,42 @@ function QuestionForm(props) {
   );
 }
 
+// src/client/answer-status.ts
+var ANSWER_STATUS_ORDER = ["pending", "correct", "wrong", "dont-know", "skipped", "ungraded", "unanswered"];
+var STATUS = {
+  pending: { key: "pending", label: "\u5F85\u4F5C\u7B54", tone: "info" },
+  unanswered: { key: "unanswered", label: "\u672A\u4F5C\u7B54", tone: "neutral" },
+  correct: { key: "correct", label: "\u6B63\u786E", tone: "success" },
+  wrong: { key: "wrong", label: "\u9519\u8BEF", tone: "error" },
+  "dont-know": { key: "dont-know", label: "\u6211\u4E0D\u77E5\u9053", tone: "warn" },
+  skipped: { key: "skipped", label: "\u5DF2\u8DF3\u8FC7", tone: "neutral" },
+  ungraded: { key: "ungraded", label: "\u672A\u8BC4\u5206", tone: "neutral" }
+};
+var ANSWER_STATUS_META = STATUS;
+function answerStatus(record, pendingCallId) {
+  const answer = record && record.answer;
+  if (!answer) {
+    return pendingCallId && record && record.callId === pendingCallId ? STATUS.pending : STATUS.unanswered;
+  }
+  if (answer.dismissed) return STATUS.skipped;
+  if (answer.dontKnow) return STATUS["dont-know"];
+  if (answer.correct === true) return STATUS.correct;
+  if (answer.correct === false) return STATUS.wrong;
+  return STATUS.ungraded;
+}
+function summarizeAnswers(records, pendingCallId) {
+  const counts = { all: 0, pending: 0, unanswered: 0, correct: 0, wrong: 0, "dont-know": 0, skipped: 0, ungraded: 0 };
+  for (const record of Array.isArray(records) ? records : []) {
+    counts.all++;
+    counts[answerStatus(record, pendingCallId).key]++;
+  }
+  return counts;
+}
+function filterAnswerRecords(records, filter, pendingCallId) {
+  const list = Array.isArray(records) ? records : [];
+  return filter === "all" ? list.slice() : list.filter((record) => answerStatus(record, pendingCallId).key === filter);
+}
+
 // src/client/AnswerReveal.tsx
 function verdictOf(answer) {
   if (!answer) return { label: "\u672A\u4F5C\u7B54", tone: "neutral" };
@@ -983,9 +1019,9 @@ function HistoryItem(props) {
   const [open, setOpen] = React.useState(props.defaultOpen);
   const answer = record.answer;
   const q = record.question && typeof record.question === "object" ? record.question : { id: record.questionId || "", kind: "ask", question: "", mode: "text", options: [] };
-  const verdict = verdictOf(answer);
-  const verdictTone = answer ? verdict.tone : waiting ? "info" : "neutral";
-  const verdictLabel = answer ? verdict.label : waiting ? "\u7B49\u5F85\u4F5C\u7B54" : "\u672A\u4F5C\u7B54";
+  const status = answerStatus(record, waiting ? record.callId : null);
+  const verdictTone = status.tone;
+  const verdictLabel = status.label;
   const questionText = typeof q.question === "string" && q.question ? q.question : "\uFF08\u9898\u76EE\u6587\u672C\u7F3A\u5931\uFF09";
   const summaryStyle = {
     display: "-webkit-box",
@@ -2657,6 +2693,28 @@ function SettingsPanel(props) {
   );
 }
 
+// src/client/answer-sidebar.ts
+var opener = null;
+function setAnswerSidebarOpener(next) {
+  opener = next;
+  return () => {
+    if (opener === next) opener = null;
+  };
+}
+function openAnswerSidebar(sessionId) {
+  if (!sessionId || !opener) return false;
+  try {
+    opener(sessionId);
+    return true;
+  } catch (error) {
+    try {
+      console.error("[learnharness-dsh] could not open the answer sidebar:", error);
+    } catch {
+    }
+    return false;
+  }
+}
+
 // src/client/Workbench.tsx
 var ROOT = {
   boxSizing: "border-box",
@@ -3075,7 +3133,15 @@ function LearnHarnessView(props) {
         "div",
         { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 8 } },
         h("h3", { style: sectionTitle }, "\u7B54\u9898\u5386\u53F2"),
-        h(Badge, { tone: "neutral" }, String(questionsCount))
+        h(Badge, { tone: "neutral" }, String(questionsCount)),
+        h(Button, {
+          variant: "secondary",
+          title: "\u5728 DSH \u53F3\u4FA7\u8FB9\u680F\u6253\u5F00\u672C\u4F1A\u8BDD\u7B54\u9898\u8BB0\u5F55\uFF0C\u804A\u5929\u65F6\u4E5F\u80FD\u968F\u65F6\u67E5\u770B",
+          onClick: () => {
+            openAnswerSidebar(sessionId);
+          },
+          style: { marginLeft: "auto", padding: "3px 10px", fontSize: 12 }
+        }, "\u5728\u4FA7\u680F\u67E5\u770B")
       ),
       h(HistoryPanel, { questions: state.questions, pendingCallId: pendingCallId || null })
     )
@@ -3380,6 +3446,221 @@ function SafeLearningTool(props) {
   );
 }
 
+// src/client/AnswerSidebar.tsx
+var ANSWER_TAB_ID = "learnharness-dsh-answers";
+var ANSWER_TAB_KIND = "learnharness-answers";
+var ANSWER_TAB_TITLE = "\u7B54\u9898\u8BB0\u5F55";
+var ROOT2 = {
+  boxSizing: "border-box",
+  height: "100%",
+  overflowY: "auto",
+  padding: 14,
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+  minWidth: 0,
+  color: T.text,
+  background: T.bg,
+  fontFamily: "inherit",
+  fontSize: 13.5,
+  lineHeight: 1.55
+};
+var markStyle = {
+  width: 28,
+  height: 28,
+  borderRadius: 8,
+  background: T.accentFill,
+  color: T.onAccent,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: 11.5,
+  fontWeight: 700,
+  letterSpacing: "0.02em",
+  flex: "0 0 auto"
+};
+var tileBase = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-start",
+  gap: 1,
+  minWidth: 0,
+  padding: "7px 9px",
+  borderRadius: 9,
+  border: "1px solid",
+  fontFamily: "inherit",
+  cursor: "pointer",
+  textAlign: "left"
+};
+var headerShortcutStyle = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  height: 28,
+  maxWidth: 180,
+  padding: "0 9px",
+  borderRadius: 8,
+  border: "1px solid " + T.borderSoft,
+  background: "transparent",
+  color: T.text2,
+  fontFamily: "inherit",
+  fontSize: 12,
+  fontWeight: 500,
+  lineHeight: 1,
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+  flex: "0 0 auto"
+};
+function recordsOf(state) {
+  return state && Array.isArray(state.questions) ? state.questions.filter((record) => !!record && typeof record === "object" && typeof record.callId === "string") : [];
+}
+function pendingOf(state) {
+  return state && state.pending && typeof state.pending === "object" && typeof state.pending.callId === "string" ? state.pending : null;
+}
+function AnswerHistoryPanel(props) {
+  const sessionId = typeof props.sessionId === "string" ? props.sessionId : "";
+  const { snapshot, store } = useSessionState(sessionId);
+  const [filter, setFilter] = React.useState("all");
+  const state = snapshot.state;
+  const records = recordsOf(state);
+  const pending = pendingOf(state);
+  const pendingCallId = pending?.callId ?? "";
+  const counts = React.useMemo(() => summarizeAnswers(records, pendingCallId), [records, pendingCallId]);
+  const filtered = React.useMemo(() => filterAnswerRecords(records, filter, pendingCallId), [records, filter, pendingCallId]);
+  const answered = counts.all - counts.pending - counts.unanswered;
+  React.useEffect(() => {
+    if (filter !== "all" && counts[filter] === 0) setFilter("all");
+  }, [filter, counts]);
+  const tiles = [
+    { id: "all", label: "\u5168\u90E8", count: counts.all, tone: T.text2 },
+    ...ANSWER_STATUS_ORDER.filter((key) => counts[key] > 0).map((key) => ({
+      id: key,
+      label: ANSWER_STATUS_META[key].label,
+      count: counts[key],
+      tone: ANSWER_STATUS_META[key].tone
+    }))
+  ];
+  return h(
+    "div",
+    { style: ROOT2, "data-lh-answer-sidebar": "", "aria-label": "LearnHarness \u7B54\u9898\u8BB0\u5F55" },
+    h(
+      "div",
+      { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 9 } },
+      h("span", { "aria-hidden": true, style: markStyle }, "LH"),
+      h(
+        "div",
+        { style: { display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: "1 1 150px" } },
+        h("h2", { style: { margin: 0, fontSize: 17, lineHeight: 1.3, fontWeight: 650, color: T.text } }, "\u7B54\u9898\u8BB0\u5F55"),
+        h(
+          "span",
+          { style: { fontSize: 11.5, color: T.text3, lineHeight: 1.45 } },
+          state ? "\u672C\u4F1A\u8BDD\u5168\u90E8\u9898\u5361 \xB7 \u5171 " + counts.all + " \u9898 \xB7 \u5DF2\u4F5C\u7B54 " + Math.max(0, answered) : "\u672C\u4F1A\u8BDD\u5168\u90E8\u7B54\u9898\u60C5\u51B5"
+        )
+      ),
+      state ? h(Button, {
+        variant: "secondary",
+        disabled: snapshot.refreshing,
+        onClick: () => {
+          void store?.refresh();
+        },
+        style: { padding: "3px 9px", fontSize: 12, borderRadius: 7 },
+        title: "\u7ACB\u5373\u5237\u65B0\u7B54\u9898\u8BB0\u5F55"
+      }, snapshot.refreshing ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0") : null
+    ),
+    !sessionId ? h(Hint, null, "\u65E0\u6CD5\u786E\u5B9A\u5F53\u524D\u4F1A\u8BDD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8FD9\u4E2A\u4F1A\u8BDD\u3002") : snapshot.status === "error" && !state ? h(ErrorNote, { message: "\u7B54\u9898\u8BB0\u5F55\u52A0\u8F7D\u5931\u8D25\uFF1A" + (snapshot.error ?? "\u672A\u77E5\u9519\u8BEF"), onRetry: () => {
+      void store?.refresh();
+    } }) : snapshot.status === "empty" ? h(Hint, null, "\u8FD9\u4E2A\u4F1A\u8BDD\u8FD8\u6CA1\u6709 LearnHarness \u7B54\u9898\u8BB0\u5F55\u3002\u5F00\u59CB\u4E00\u4E2A LearnHarness \u5B66\u4E60\u6216\u7EC3\u4E60\u4F1A\u8BDD\u540E\uFF0C\u5168\u90E8\u9898\u5361\u548C\u4F5C\u7B54\u4F1A\u5B9E\u65F6\u51FA\u73B0\u5728\u8FD9\u91CC\u3002") : !state ? h(Hint, null, "\u6B63\u5728\u8BFB\u53D6\u672C\u4F1A\u8BDD\u7684\u7B54\u9898\u8BB0\u5F55\u2026") : h(
+      React.Fragment,
+      null,
+      snapshot.error ? h(ErrorNote, { message: "\u5237\u65B0\u5931\u8D25\uFF1A" + snapshot.error + "\uFF08\u663E\u793A\u4E0A\u6B21\u6210\u529F\u6570\u636E\uFF09", onRetry: () => {
+        void store?.refresh();
+      } }) : null,
+      pending ? h(
+        "div",
+        {
+          role: "status",
+          style: {
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 8,
+            padding: "9px 11px",
+            borderRadius: 10,
+            border: "1px solid " + T.accent,
+            background: T.ghostActive,
+            color: T.text2,
+            fontSize: 12.5,
+            lineHeight: 1.55
+          }
+        },
+        h("span", { style: { color: T.accent, fontWeight: 600 } }, "\u5F85\u4F5C\u7B54"),
+        h("span", { style: { flex: "1 1 150px", minWidth: 0 } }, "\u8BF7\u5728\u8F93\u5165\u6846\u4E0A\u65B9\u7684\u4F5C\u7B54\u5361\u7247\u5B8C\u6210\uFF0C\u63D0\u4EA4\u540E\u8FD9\u91CC\u4F1A\u81EA\u52A8\u66F4\u65B0\u3002")
+      ) : null,
+      records.length === 0 ? h(Hint, null, "\u8FD8\u6CA1\u6709\u7B54\u9898\u8BB0\u5F55\u3002\u8001\u5E08\u53D1\u9001\u9898\u5361\u540E\uFF0C\u4F60\u7684\u4F5C\u7B54\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002") : h(
+        React.Fragment,
+        null,
+        h("div", {
+          role: "group",
+          "aria-label": "\u6309\u7B54\u9898\u72B6\u6001\u7B5B\u9009",
+          style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(74px, 1fr))", gap: 6 }
+        }, tiles.map((tile) => {
+          const active = filter === tile.id;
+          return h(
+            "button",
+            {
+              key: tile.id,
+              type: "button",
+              "aria-pressed": active,
+              "data-lh-answer-filter": tile.id,
+              onClick: () => setFilter(tile.id),
+              title: "\u53EA\u770B\uFF1A" + tile.label,
+              style: Object.assign({}, tileBase, {
+                borderColor: active ? T.accent : T.borderSoft,
+                background: active ? T.ghostActive : "transparent",
+                color: T.text
+              })
+            },
+            h("span", { style: { fontSize: 17, lineHeight: 1.25, fontWeight: 650, color: active ? T.accent : T.text } }, String(tile.count)),
+            h("span", { style: { fontSize: 11.5, lineHeight: 1.35, color: T.text2, whiteSpace: "nowrap" } }, tile.label)
+          );
+        })),
+        filtered.length === 0 ? h(Hint, null, "\u5F53\u524D\u7B5B\u9009\u4E0B\u6CA1\u6709\u9898\u76EE\u3002") : h("div", { "data-lh-answer-list": "" }, h(HistoryPanel, { questions: filtered, pendingCallId: pendingCallId || null })),
+        h(
+          "div",
+          { style: { fontSize: 11.5, color: T.text3, lineHeight: 1.55, paddingTop: 2 } },
+          "\u70B9\u51FB\u9898\u76EE\u5C55\u5F00\u9898\u5E72\u3001\u4F60\u7684\u4F5C\u7B54\u3001\u6B63\u786E\u7B54\u6848\u4E0E\u89E3\u6790\u3002",
+          snapshot.lastUpdatedAt ? " \u6700\u8FD1\u66F4\u65B0 " + formatClock(snapshot.lastUpdatedAt) + "\u3002" : ""
+        )
+      )
+    )
+  );
+}
+function AnswerSidebarShortcut(props) {
+  const sessionId = typeof props.sessionId === "string" ? props.sessionId : "";
+  const { snapshot } = useSessionState(sessionId);
+  const state = snapshot.state;
+  if (!sessionId || !state) return null;
+  const records = recordsOf(state);
+  const pending = pendingOf(state);
+  const waiting = !!pending;
+  return h(
+    "button",
+    {
+      type: "button",
+      "data-lh-answer-shortcut": "",
+      onClick: () => {
+        openAnswerSidebar(sessionId);
+      },
+      title: waiting ? "\u6709\u5F85\u4F5C\u7B54\u9898\u5361\uFF1B\u70B9\u51FB\u5728\u53F3\u4FA7\u8FB9\u680F\u67E5\u770B\u5168\u90E8\u7B54\u9898\u60C5\u51B5" : "\u5728\u53F3\u4FA7\u8FB9\u680F\u67E5\u770B\u672C\u4F1A\u8BDD\u5168\u90E8\u7B54\u9898\u8BB0\u5F55",
+      "aria-label": "\u6253\u5F00\u53F3\u4FA7\u7B54\u9898\u8BB0\u5F55\uFF08\u5171 " + records.length + " \u9898\uFF09",
+      style: headerShortcutStyle
+    },
+    h("span", { "aria-hidden": true, style: { width: 6, height: 6, borderRadius: "50%", background: waiting ? T.accent : T.success, flex: "0 0 auto" } }),
+    h("span", null, "\u7B54\u9898\u8BB0\u5F55"),
+    h("span", { style: { fontSize: 11.5, color: T.text3 } }, String(records.length))
+  );
+}
+
 // src/client/index.tsx
 var SAFE_TOOL_KEYS = ["quiz", "explain", "probe", "recall", "problem", "conclude"];
 function View(props) {
@@ -3391,7 +3672,13 @@ function Dock(props) {
 function ToolView(props) {
   return h(ErrorBoundary, { fallbackLabel: "\u5B66\u4E60\u5DE5\u5177\u5361\u7247" }, h(SafeLearningTool, props));
 }
-var inject = ["slots"];
+function AnswerSidebarView(props) {
+  return h(ErrorBoundary, { fallbackLabel: "\u7B54\u9898\u8BB0\u5F55\u4FA7\u680F" }, h(AnswerHistoryPanel, props));
+}
+function HeaderAnswersShortcut(props) {
+  return h(ErrorBoundary, { fallbackLabel: "\u7B54\u9898\u8BB0\u5F55\u5165\u53E3" }, h(AnswerSidebarShortcut, props));
+}
+var inject = ["slots", "sidebarRightTabs", "sidebarRight"];
 function apply(ctx) {
   ctx.slots.inject("conversation.view", () => ctx.slots.register({
     name: "conversation.view",
@@ -3409,6 +3696,32 @@ function apply(ctx) {
       yield ctx.slots.register({ name: "tool.call.toolview", key }, ToolView);
     }
   });
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: ANSWER_TAB_ID,
+    kind: ANSWER_TAB_KIND,
+    title: () => ANSWER_TAB_TITLE,
+    guide: [{
+      id: "answers",
+      order: 70,
+      title: () => ANSWER_TAB_TITLE,
+      description: () => "\u67E5\u770B\u672C\u4F1A\u8BDD\u5168\u90E8\u9898\u5361\u3001\u4F5C\u7B54\u4E0E\u89E3\u6790"
+    }]
+  }), "learnharness: answer sidebar tab");
+  ctx.slots.inject("sidebar.right.pane.tab", () => ctx.slots.register({
+    name: "sidebar.right.pane.tab",
+    key: ANSWER_TAB_ID
+  }, AnswerSidebarView));
+  ctx.effect(() => setAnswerSidebarOpener((sessionId) => {
+    if (!ctx.sidebarRight || typeof ctx.sidebarRight.openTabIn !== "function") {
+      throw new Error("DSH right sidebar is unavailable");
+    }
+    ctx.sidebarRight.openTabIn(sessionId, ANSWER_TAB_KIND);
+  }), "learnharness: answer sidebar opener");
+  ctx.slots.inject("conversation.session.header.utilities", () => ctx.slots.register({
+    name: "conversation.session.header.utilities",
+    id: "learnharness-answer-records",
+    order: 40
+  }, HeaderAnswersShortcut));
 }
 module.exports = { inject, apply };
 

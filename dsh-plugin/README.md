@@ -16,6 +16,7 @@
 - **提示词工作台**：原样迁入上游 24 段提示词到 `prompts/`；学习台逐段查看默认内容、启用/禁用覆盖、编辑并保存覆盖，运行时按 `\n\n---\n\n` 组合。`18-saved-session-evidence.md` 因没有原 SQLite 会话搜索而排除。
 - **辅助能力**：DSH 内置文件/搜索/网页工具；`research`（联网搜索+阅读来源）、`pdf`（真实 pdfjs 文本抽取）、`demo`（离线单文件交互 HTML）、`visual`（SVG）。生成物落盘并通过工作台展示。
 - **原生界面**：会话里的「学习」标签页（`conversation.view`），内分 学习 / 练习 / 知识图谱 / 提示词 / 设置；位于输入框上方、与输入框同宽的作答卡片（`conversation.input.dock`），不会盖住对话或输入区；窗口较矮时卡片内部滚动，提交/跳过与校验信息固定在卡片底部；六类教学工具的自定义安全题卡（`tool.call.toolview`）。
+- **侧栏答题记录**：DSH 右侧边栏的「答题记录」页签（`sidebarRightTabs` + `sidebar.right.pane.tab`）展示**当前会话**全部题卡，顶部汇总并可按「全部 / 待作答 / 正确 / 错误 / 我不知道 / 已跳过 / 未评分 / 未作答」筛选；点开题目可看题干、自己的作答与思考、正确答案和解析，随学习状态实时刷新。会话头部有「答题记录 N」快捷入口，学习页答题历史旁有「在侧栏查看」按钮，右侧栏引导页也提供该页签。
 - **安装与数据隔离**：DSH bundle 补丁提供 `LearnHarness 学习` 与 `LearnHarness 练习` 两个 agent preset；状态按会话存于独立数据目录，不写入 DSH 会话 DB，也不带任何上游 golden-data/真实用户数据。
 
 ## 结构
@@ -94,10 +95,10 @@
 ## 验证记录（2026-12-20/21）
 
 - **类型与构建**：`tsc --noEmit` 通过；`node build.mjs` 生成 host/preset/client 三份 bundle。
-- **自动测试**：`node ..\node_modules\tsx\dist\cli.mjs --test tests\core.test.ts tests\aux-tools.test.ts` → **14/14 通过**。覆盖提示词组合/覆盖、评分与洗牌、非法出题拒绝、多选/Other/dontKnow/explain 承诺、自由回忆模式、阶段推进与 Mermaid 拒环、练习答案不泄露、图谱合并去重、research mock 服务、demo/visual 生成落盘、真实 3 页 PDF 文本抽取和扫描 PDF 无文本报告。
+- **自动测试**：`node ..\node_modules\tsx\dist\cli.mjs --test tests\*.test.ts` → **17/17 通过**。覆盖提示词组合/覆盖、评分与洗牌、非法出题拒绝、多选/Other/dontKnow/explain 承诺、自由回忆模式、阶段推进与 Mermaid 拒环、练习答案不泄露、图谱合并去重、research mock 服务、demo/visual 生成落盘、真实 3 页 PDF 文本抽取和扫描 PDF 无文本报告；另有 3 项纯函数测试覆盖答题状态分类、汇总和筛选（待作答/未作答/正确/错误/我不知道/已跳过/未评分）。
 - **真实模型端到端（隔离 profile，DeepSeek-V4.1-Flash）**：学习会话完成开场探底→UI 答题/订正→自动连续追问→`probe_done`→13 节点/17 条边的 `plan_init`→接受计划进入教学→题卡问答；宿主重启后挂起题仍可答并唤醒模型。自动抽取后图谱达到 18 节点/12 条推理链。
 - **真实练习端到端**：从 UI 创建练习会话并显示活动题；经作答窗提交思路后模型调用 `conclude`，落盘 `outcome=solved`、判定、作答记录与参考解答；活动期间 API 状态未暴露参考解答，结束后在练习面板展示。
-- **真实界面**：headless Edge 加载 DSH Web GUI，检查学习台、计划图、答案卡、练习面板与自定义题卡，无页面脚本错误；同时验证各 `/api/learnharness/*` 路由的登录态访问。
+- **真实界面**：headless Edge 加载 DSH Web GUI，检查学习台、计划图、答案卡、练习面板与自定义题卡，无页面脚本错误；在隔离 DSH 的已保存待作答题卡会话中验证侧栏入口显示「答题记录 2」，点击打开右侧页签，显示 2 题汇总与 3 个筛选项（全部 2 / 待作答 1 / 已跳过 1），筛选与展开历史详情正常；906×629 下页签宽度 449、无横向溢出，无脚本错误。此次界面验证没有调用模型。同时验证各 `/api/learnharness/*` 路由的登录态访问。
 - **辅助能力边界**：`research`、`demo`、`visual` 以 mock 的 `ctx.web` / `ctx.llm` 验证协议和落盘，本次没有用真实模型逐项跑这三个工具；`pdf` 用仓库真实 PDF fixture 调用了 pdfjs 文本抽取。自动图谱抽取、学习/练习闭环为真实模型验证。
 
 ## 与桌面版的已知差异
@@ -114,7 +115,7 @@
 ```powershell
 cd dsh-plugin
 node ..\node_modules\typescript\bin\tsc --noEmit -p tsconfig.json
-node ..\node_modules\tsx\dist\cli.mjs --test tests\core.test.ts tests\aux-tools.test.ts
+node ..\node_modules\tsx\dist\cli.mjs --test tests\*.test.ts
 node build.mjs
 ```
 
