@@ -15,7 +15,7 @@
 - **持久知识图谱**：每次模型评分后可从学习记录自动抽取命题与推理链；`list_sessions` / `list_propositions` 提供图谱读者，工作台可查看并手动触发抽取或导入 findings。节点、别名、推理链与来源去重合并。
 - **提示词工作台**：原样迁入上游 24 段提示词到 `prompts/`；学习台逐段查看默认内容、启用/禁用覆盖、编辑并保存覆盖，运行时按 `\n\n---\n\n` 组合。`18-saved-session-evidence.md` 因没有原 SQLite 会话搜索而排除。
 - **辅助能力**：DSH 内置文件/搜索/网页工具；`research`（联网搜索+阅读来源）、`pdf`（真实 pdfjs 文本抽取）、`demo`（离线单文件交互 HTML）、`visual`（SVG）。生成物落盘并通过工作台展示。
-- **原生界面**：会话里的「学习」标签页（`conversation.view`），内分 学习 / 练习 / 知识图谱 / 提示词 / 设置；输入框下的作答窗（`conversation.composer.dock`）；六类教学工具的自定义安全题卡（`tool.call.toolview`）。
+- **原生界面**：会话里的「学习」标签页（`conversation.view`），内分 学习 / 练习 / 知识图谱 / 提示词 / 设置；位于输入框上方、与输入框同宽的作答卡片（`conversation.input.dock`），不会盖住对话或输入区；窗口较矮时卡片内部滚动，提交/跳过与校验信息固定在卡片底部；六类教学工具的自定义安全题卡（`tool.call.toolview`）。
 - **安装与数据隔离**：DSH bundle 补丁提供 `LearnHarness 学习` 与 `LearnHarness 练习` 两个 agent preset；状态按会话存于独立数据目录，不写入 DSH 会话 DB，也不带任何上游 golden-data/真实用户数据。
 
 ## 结构

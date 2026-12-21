@@ -809,6 +809,17 @@ function QuestionForm(props) {
   const secondaryAction = kind === "ask" ? onSkip ?? (() => {
   }) : handleDontKnow;
   const shownError = localError ?? error;
+  const actionFooterStyle = {
+    position: "sticky",
+    bottom: 0,
+    zIndex: 1,
+    background: T.card,
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+    paddingTop: 8,
+    borderTop: "1px solid " + T.borderSoft
+  };
   return h(
     "div",
     { "aria-busy": submitting, style: { display: "flex", flexDirection: "column", gap: 12, minWidth: 0 } },
@@ -818,13 +829,17 @@ function QuestionForm(props) {
     otherField,
     thinkingField,
     confidenceField,
-    shownError ? h("div", { role: "alert", style: { color: T.error, fontSize: 12.5, lineHeight: 1.55, wordBreak: "break-word" } }, shownError) : null,
     h(
       "div",
-      { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 } },
-      h(Button, { variant: "primary", disabled: submitting, onClick: primaryAction }, primaryLabel),
-      h(Button, { variant: "secondary", disabled: submitting, onClick: secondaryAction }, secondaryLabel),
-      submitting ? h("span", { role: "status", style: { fontSize: 12, color: T.text3 } }, "\u6B63\u5728\u63D0\u4EA4\u2026") : null
+      { style: actionFooterStyle },
+      shownError ? h("div", { role: "alert", style: { color: T.error, fontSize: 12.5, lineHeight: 1.55, wordBreak: "break-word" } }, shownError) : null,
+      h(
+        "div",
+        { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 } },
+        h(Button, { variant: "primary", disabled: submitting, onClick: primaryAction }, primaryLabel),
+        h(Button, { variant: "secondary", disabled: submitting, onClick: secondaryAction }, secondaryLabel),
+        submitting ? h("span", { role: "status", style: { fontSize: 12, color: T.text3 } }, "\u6B63\u5728\u63D0\u4EA4\u2026") : null
+      )
     )
   );
 }
@@ -3149,7 +3164,20 @@ function LearnHarnessView(props) {
 // src/client/Dock.tsx
 var dockCard = {
   boxSizing: "border-box",
-  width: "100%",
+  // DSH's conversation.input.dock is a full-width, in-flow column above the
+  // composer. Match the composer card's horizontal geometry so the question
+  // reads as part of the input area instead of a floating panel.
+  width: "calc(100% - var(--dsh-composer-side-clearance, 16px) - var(--dsh-composer-side-clearance, 16px))",
+  maxWidth: "var(--dsh-composer-card-max-width, 912px)",
+  margin: "0 auto",
+  alignSelf: "center",
+  flex: "none",
+  // Keep the card inside short DSH windows: it scrolls internally instead of
+  // growing upward behind the conversation header. Leave the header, some
+  // transcript, and the composer seat (about 280px) room in the viewport.
+  maxHeight: "clamp(180px, calc(100vh - 280px), 700px)",
+  overflowY: "auto",
+  overscrollBehavior: "contain",
   border: "1px solid " + T.border,
   borderRadius: 12,
   background: T.card,
@@ -3371,10 +3399,10 @@ function apply(ctx) {
     order: 30,
     label: () => "\u5B66\u4E60"
   }, View));
-  ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({
-    name: "conversation.composer.dock",
+  ctx.slots.inject("conversation.input.dock", () => ctx.slots.register({
+    name: "conversation.input.dock",
     id: "learnharness-answer-dock",
-    order: 60
+    order: 80
   }, Dock));
   ctx.slots.inject("tool.call.toolview", function* () {
     for (const key of SAFE_TOOL_KEYS) {

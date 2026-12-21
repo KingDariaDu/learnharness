@@ -1,4 +1,4 @@
-/** Composer-dock pending-question card, mounted for every conversation session. */
+/** Pending-question card docked above the composer in a conversation session. */
 import { React, h } from './runtime'
 import type { CSSProperties } from 'react'
 import { errorMessage, submitAnswer } from './api'
@@ -12,7 +12,19 @@ import { Badge, Button, T, kindLabel } from './ui'
 interface DockResult { callId: string; tool: string; question: PublicQuestion; answer: AnswerRecord }
 
 const dockCard: CSSProperties = {
-  boxSizing: 'border-box', width: '100%', border: '1px solid ' + T.border, borderRadius: 12,
+  boxSizing: 'border-box',
+  // DSH's conversation.input.dock is a full-width, in-flow column above the
+  // composer. Match the composer card's horizontal geometry so the question
+  // reads as part of the input area instead of a floating panel.
+  width: 'calc(100% - var(--dsh-composer-side-clearance, 16px) - var(--dsh-composer-side-clearance, 16px))',
+  maxWidth: 'var(--dsh-composer-card-max-width, 912px)',
+  margin: '0 auto', alignSelf: 'center', flex: 'none',
+  // Keep the card inside short DSH windows: it scrolls internally instead of
+  // growing upward behind the conversation header. Leave the header, some
+  // transcript, and the composer seat (about 280px) room in the viewport.
+  maxHeight: 'clamp(180px, calc(100vh - 280px), 700px)',
+  overflowY: 'auto', overscrollBehavior: 'contain',
+  border: '1px solid ' + T.border, borderRadius: 12,
   background: T.card, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0,
 }
 

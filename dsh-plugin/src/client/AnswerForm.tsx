@@ -271,6 +271,14 @@ export function QuestionForm(props: QuestionFormProps) {
   const secondaryAction = kind === 'ask' ? (onSkip ?? (() => {})) : handleDontKnow
   const shownError = localError ?? error
 
+  // The dock limits its height in short windows, so validation and submission
+  // stay pinned to the visible bottom of the card while the question scrolls.
+  const actionFooterStyle: CSSProperties = {
+    position: 'sticky', bottom: 0, zIndex: 1, background: T.card,
+    display: 'flex', flexDirection: 'column', gap: 8,
+    paddingTop: 8, borderTop: '1px solid ' + T.borderSoft,
+  }
+
   return h('div', { 'aria-busy': submitting, style: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 } },
     h(QuestionPrompt, { question: q }),
     kind === 'quiz'
@@ -280,11 +288,13 @@ export function QuestionForm(props: QuestionFormProps) {
     otherField,
     thinkingField,
     confidenceField,
-    shownError ? h('div', { role: 'alert', style: { color: T.error, fontSize: 12.5, lineHeight: 1.55, wordBreak: 'break-word' } }, shownError) : null,
-    h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } },
-      h(Button, { variant: 'primary', disabled: submitting, onClick: primaryAction }, primaryLabel),
-      h(Button, { variant: 'secondary', disabled: submitting, onClick: secondaryAction }, secondaryLabel),
-      submitting ? h('span', { role: 'status', style: { fontSize: 12, color: T.text3 } }, '正在提交…') : null,
+    h('div', { style: actionFooterStyle },
+      shownError ? h('div', { role: 'alert', style: { color: T.error, fontSize: 12.5, lineHeight: 1.55, wordBreak: 'break-word' } }, shownError) : null,
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } },
+        h(Button, { variant: 'primary', disabled: submitting, onClick: primaryAction }, primaryLabel),
+        h(Button, { variant: 'secondary', disabled: submitting, onClick: secondaryAction }, secondaryLabel),
+        submitting ? h('span', { role: 'status', style: { fontSize: 12, color: T.text3 } }, '正在提交…') : null,
+      ),
     ),
   )
 }

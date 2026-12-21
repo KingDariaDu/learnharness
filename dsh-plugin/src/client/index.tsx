@@ -1,5 +1,5 @@
 // LearnHarness for DSH - browser client entry. Registers the learner workbench, the
-// composer-dock answer card and fixed-copy safe tool cards (six keyed tool views).
+// above-composer answer card and fixed-copy safe tool cards (six keyed tool views).
 import { h } from './runtime'
 import { ErrorBoundary } from './ui'
 import { LearnHarnessView } from './Workbench'
@@ -32,10 +32,14 @@ function apply(ctx: any): void {
     label: () => '学习',
   }, View))
 
-  ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-    name: 'conversation.composer.dock',
+  // conversation.composer.dock is the ambient statistics row BELOW the card.
+  // conversation.input.dock is the in-flow, full-width area ABOVE the composer;
+  // put the actionable question card there, where it cannot cover the chat or
+  // the composer controls.
+  ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+    name: 'conversation.input.dock',
     id: 'learnharness-answer-dock',
-    order: 60,
+    order: 80,
   }, Dock))
 
   ctx.slots.inject('tool.call.toolview', function* () {
