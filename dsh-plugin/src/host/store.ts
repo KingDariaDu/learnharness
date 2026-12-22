@@ -7,7 +7,10 @@ export type Mode = 'learn' | 'practice'
 export type LearnPhase = 'probe' | 'plan' | 'teach'
 export type Phase = LearnPhase | 'practice'
 
+export type AnswerPlacement = 'sidebar' | 'inline'
+
 export interface Settings {
+  answerPlacement: AnswerPlacement
   quizMechanics: 'choice' | 'free'
   graphTools: boolean
   autoExtract: boolean
@@ -74,7 +77,7 @@ export function sessionFilePath(sessionId: string): string {
 }
 
 export function defaultSettings(): Settings {
-  return { quizMechanics: 'choice', graphTools: true, autoExtract: true, promptOverrides: {} }
+  return { answerPlacement: 'sidebar', quizMechanics: 'choice', graphTools: true, autoExtract: true, promptOverrides: {} }
 }
 
 export function newSessionState(sessionId: string, mode: Mode): SessionState {

@@ -85,6 +85,7 @@ export interface Plan {
 }
 
 export interface Settings {
+  answerPlacement?: 'sidebar' | 'inline' | string
   quizMechanics?: 'choice' | 'free' | string
   graphTools?: boolean
   autoExtract?: boolean
@@ -223,6 +224,7 @@ export interface SubmitAnswerInput {
 }
 
 export interface SettingsPatch {
+  answerPlacement?: 'sidebar' | 'inline'
   quizMechanics?: 'choice' | 'free'
   graphTools?: boolean
   autoExtract?: boolean

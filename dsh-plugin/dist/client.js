@@ -810,10 +810,7 @@ function QuestionForm(props) {
   }) : handleDontKnow;
   const shownError = localError ?? error;
   const actionFooterStyle = {
-    position: "sticky",
-    bottom: 0,
-    zIndex: 1,
-    background: T.card,
+    ...props.stickyActions === false ? {} : { position: "sticky", bottom: 0, zIndex: 1, background: T.card },
     display: "flex",
     flexDirection: "column",
     gap: 8,
@@ -2491,6 +2488,10 @@ var MECHANICS = [
   { value: "choice", title: "\u9009\u62E9\u9898", description: "\u8001\u5E08\u7528\u9009\u62E9\u9898\u68C0\u67E5\u7406\u89E3\uFF0C\u4F5C\u7B54\u65F6\u9009\u62E9\u9009\u9879\u5E76\u7ED9\u51FA\u4FE1\u5FC3\u3002" },
   { value: "free", title: "\u81EA\u7531\u56DE\u5FC6", description: "\u8001\u5E08\u8BA9\u4F60\u7528\u81EA\u5DF1\u7684\u8BDD\u89E3\u91CA\uFF0C\u8BAD\u7EC3\u4E3B\u52A8\u56DE\u5FC6\u3002" }
 ];
+var PLACEMENTS = [
+  { value: "sidebar", title: "\u4FA7\u8FB9\u4F5C\u7B54", description: "\u9898\u76EE\u663E\u793A\u5728\u53F3\u4FA7\u8FB9\u680F\u300C\u7B54\u9898\u8BB0\u5F55\u300D\u9875\u7B7E\u9876\u90E8\uFF0C\u9605\u8BFB\u5BF9\u8BDD\u7684\u540C\u65F6\u5373\u53EF\u4F5C\u7B54\uFF1B\u6709\u65B0\u9898\u65F6\u4F1A\u81EA\u52A8\u5C55\u5F00\u4FA7\u680F\u3002" },
+  { value: "inline", title: "\u4F1A\u8BDD\u5185\u4F5C\u7B54", description: "\u9898\u76EE\u663E\u793A\u5728\u8F93\u5165\u6846\u4E0A\u65B9\u7684\u4F5C\u7B54\u5361\u7247\u4E2D\uFF0C\u63D0\u4EA4\u540E\u7ED3\u679C\u4ECD\u5728\u5BF9\u8BDD\u539F\u4F4D\u5C55\u793A\u3002" }
+];
 var dividerStyle = { height: 1, background: T.borderSoft };
 var optionTitleStyle = { fontSize: 13.5, fontWeight: 600, color: T.text, lineHeight: 1.5 };
 var optionDescStyle = { fontSize: 12, color: T.text2, lineHeight: 1.55 };
@@ -2537,6 +2538,7 @@ function SettingsPanel(props) {
   const { snapshot, store } = useSessionState(sessionId);
   const state = snapshot.state;
   const settings = state && state.settings && typeof state.settings === "object" ? state.settings : {};
+  const placement = settings.answerPlacement === "inline" ? "inline" : "sidebar";
   const mechanics = settings.quizMechanics === "free" ? "free" : "choice";
   const graphTools = settings.graphTools !== false;
   const autoExtract = settings.autoExtract !== false;
@@ -2585,6 +2587,53 @@ function SettingsPanel(props) {
     h(
       "div",
       { style: { ...cardStyle, display: "flex", flexDirection: "column", gap: 12 } },
+      h(
+        "fieldset",
+        { style: { border: "none", padding: 0, margin: 0, minWidth: 0 } },
+        h("legend", { style: { padding: 0, fontSize: 13, fontWeight: 650, color: T.text, marginBottom: 6 } }, "\u4F5C\u7B54\u533A\u4F4D\u7F6E\uFF08answerPlacement\uFF09"),
+        h(
+          "div",
+          { style: { display: "flex", flexDirection: "column", gap: 6 } },
+          PLACEMENTS.map((option) => {
+            const checked = placement === option.value;
+            return h(
+              "label",
+              {
+                key: option.value,
+                style: {
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 8,
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "1px solid " + (checked ? T.accent : T.borderSoft),
+                  background: checked ? T.ghostActive : T.base,
+                  cursor: locked ? "not-allowed" : "pointer",
+                  opacity: locked ? 0.75 : 1
+                }
+              },
+              h("input", {
+                type: "radio",
+                name: uid + "-placement",
+                value: option.value,
+                checked,
+                disabled: locked,
+                onChange: () => {
+                  if (!checked && !saving) void patch({ answerPlacement: option.value }, "\u4F5C\u7B54\u533A\u4F4D\u7F6E\uFF1A" + option.title);
+                },
+                style: { margin: "2px 0 0", accentColor: T.accent, flex: "0 0 auto" }
+              }),
+              h(
+                "span",
+                { style: { display: "flex", flexDirection: "column", gap: 2, minWidth: 0 } },
+                h("span", { style: optionTitleStyle }, option.title, h("span", { style: { marginLeft: 6, fontFamily: MONO, fontSize: 11, fontWeight: 400, color: T.text3 } }, option.value)),
+                h("span", { style: optionDescStyle }, option.description)
+              )
+            );
+          })
+        )
+      ),
+      h("div", { style: dividerStyle }),
       h(
         "fieldset",
         { style: { border: "none", padding: 0, margin: 0, minWidth: 0 } },
@@ -3228,7 +3277,7 @@ function LearnHarnessView(props) {
 }
 
 // src/client/Dock.tsx
-var dockCard = {
+var inlineDockCard = {
   boxSizing: "border-box",
   // DSH's conversation.input.dock is a full-width, in-flow column above the
   // composer. Match the composer card's horizontal geometry so the question
@@ -3244,6 +3293,19 @@ var dockCard = {
   maxHeight: "clamp(180px, calc(100vh - 280px), 700px)",
   overflowY: "auto",
   overscrollBehavior: "contain",
+  border: "1px solid " + T.border,
+  borderRadius: 12,
+  background: T.card,
+  padding: "12px 14px",
+  display: "flex",
+  flexDirection: "column",
+  gap: 10,
+  minWidth: 0
+};
+var sidebarDockCard = {
+  boxSizing: "border-box",
+  width: "100%",
+  flex: "none",
   border: "1px solid " + T.border,
   borderRadius: 12,
   background: T.card,
@@ -3324,12 +3386,16 @@ function LearnHarnessDock(props) {
     }
   }
   if (!sessionId) return null;
+  const placement = state?.settings?.answerPlacement === "inline" ? "inline" : "sidebar";
+  const surface = props.surface === "sidebar" ? "sidebar" : "inline";
+  if (state && placement !== surface) return null;
+  const cardStyle2 = surface === "sidebar" ? sidebarDockCard : inlineDockCard;
   if (result && (!pending || pendingCallId === result.callId)) {
     const resultQuestion = result.question && typeof result.question === "object" ? result.question : { id: "", kind: "ask", question: "", mode: "text", options: [] };
     const skipped = result.answer && result.answer.dismissed === true;
     return h(
       "div",
-      Object.assign({ style: dockCard, "aria-busy": submitting }, dockAttrs("result")),
+      Object.assign({ style: cardStyle2, "aria-busy": submitting }, dockAttrs("result")),
       h(
         "div",
         { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 } },
@@ -3348,7 +3414,7 @@ function LearnHarnessDock(props) {
   if (pending && pending.question) {
     return h(
       "div",
-      Object.assign({ style: dockCard, "aria-busy": submitting }, dockAttrs("pending")),
+      Object.assign({ style: cardStyle2, "aria-busy": submitting }, dockAttrs("pending")),
       h(
         "div",
         { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 } },
@@ -3368,7 +3434,8 @@ function LearnHarnessDock(props) {
         },
         onSkip: () => {
           void send({ dismissed: true });
-        }
+        },
+        stickyActions: surface === "inline"
       })
     );
   }
@@ -3525,6 +3592,7 @@ function AnswerHistoryPanel(props) {
   const records = recordsOf(state);
   const pending = pendingOf(state);
   const pendingCallId = pending?.callId ?? "";
+  const placement = state?.settings?.answerPlacement === "inline" ? "inline" : "sidebar";
   const counts = React.useMemo(() => summarizeAnswers(records, pendingCallId), [records, pendingCallId]);
   const filtered = React.useMemo(() => filterAnswerRecords(records, filter, pendingCallId), [records, filter, pendingCallId]);
   const answered = counts.all - counts.pending - counts.unanswered;
@@ -3575,7 +3643,8 @@ function AnswerHistoryPanel(props) {
       snapshot.error ? h(ErrorNote, { message: "\u5237\u65B0\u5931\u8D25\uFF1A" + snapshot.error + "\uFF08\u663E\u793A\u4E0A\u6B21\u6210\u529F\u6570\u636E\uFF09", onRetry: () => {
         void store?.refresh();
       } }) : null,
-      pending ? h(
+      placement === "sidebar" ? h(LearnHarnessDock, { sessionId, surface: "sidebar" }) : null,
+      pending && placement === "inline" ? h(
         "div",
         {
           role: "status",
@@ -3639,9 +3708,25 @@ function AnswerSidebarShortcut(props) {
   const sessionId = typeof props.sessionId === "string" ? props.sessionId : "";
   const { snapshot } = useSessionState(sessionId);
   const state = snapshot.state;
+  const pending = pendingOf(state);
+  const placement = state?.settings?.answerPlacement === "inline" ? "inline" : "sidebar";
+  const lastAutoOpened = React.useRef("");
+  React.useEffect(() => {
+    if (placement !== "sidebar") lastAutoOpened.current = "";
+  }, [placement]);
+  React.useEffect(() => {
+    if (!sessionId || !state || !pending || placement !== "sidebar") return;
+    const callId = pending.callId;
+    if (!callId || lastAutoOpened.current === callId) return;
+    const timer = setTimeout(() => {
+      if (lastAutoOpened.current === callId) return;
+      lastAutoOpened.current = callId;
+      openAnswerSidebar(sessionId);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [sessionId, pending?.callId, placement, !!state]);
   if (!sessionId || !state) return null;
   const records = recordsOf(state);
-  const pending = pendingOf(state);
   const waiting = !!pending;
   return h(
     "button",

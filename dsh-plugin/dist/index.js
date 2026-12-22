@@ -28,7 +28,7 @@ function sessionFilePath(sessionId) {
   return join(dataDir(), "sessions", createHash("sha1").update(sessionId).digest("hex") + ".json");
 }
 function defaultSettings() {
-  return { quizMechanics: "choice", graphTools: true, autoExtract: true, promptOverrides: {} };
+  return { answerPlacement: "sidebar", quizMechanics: "choice", graphTools: true, autoExtract: true, promptOverrides: {} };
 }
 function newSessionState(sessionId, mode) {
   const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -5435,6 +5435,10 @@ function apply(ctx, config = {}) {
       if (!body) return json(400, { ok: false, error: "invalid JSON body" });
       const state = typeof body.sessionId === "string" ? loadSession(body.sessionId) : null;
       if (!state) return json(404, { ok: false, error: "session not found" });
+      if (body.answerPlacement !== void 0) {
+        if (body.answerPlacement !== "sidebar" && body.answerPlacement !== "inline") return json(400, { ok: false, error: "answerPlacement must be sidebar or inline" });
+        state.settings.answerPlacement = body.answerPlacement;
+      }
       if (body.quizMechanics !== void 0) {
         if (body.quizMechanics !== "choice" && body.quizMechanics !== "free") return json(400, { ok: false, error: "quizMechanics must be choice or free" });
         state.settings.quizMechanics = body.quizMechanics;

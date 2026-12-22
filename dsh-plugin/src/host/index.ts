@@ -102,6 +102,7 @@ export function apply(ctx: any, config: any = {}): void {
       const body = await readJson(request); if (!body) return json(400, { ok: false, error: 'invalid JSON body' })
       const state = typeof body.sessionId === 'string' ? loadSession(body.sessionId) : null
       if (!state) return json(404, { ok: false, error: 'session not found' })
+      if (body.answerPlacement !== undefined) { if (body.answerPlacement !== 'sidebar' && body.answerPlacement !== 'inline') return json(400, { ok: false, error: 'answerPlacement must be sidebar or inline' }); state.settings.answerPlacement = body.answerPlacement }
       if (body.quizMechanics !== undefined) { if (body.quizMechanics !== 'choice' && body.quizMechanics !== 'free') return json(400, { ok: false, error: 'quizMechanics must be choice or free' }); state.settings.quizMechanics = body.quizMechanics }
       if (body.graphTools !== undefined) { if (typeof body.graphTools !== 'boolean') return json(400, { ok: false, error: 'graphTools must be boolean' }); state.settings.graphTools = body.graphTools }
       if (body.autoExtract !== undefined) { if (typeof body.autoExtract !== 'boolean') return json(400, { ok: false, error: 'autoExtract must be boolean' }); state.settings.autoExtract = body.autoExtract }

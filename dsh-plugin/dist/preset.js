@@ -19,7 +19,7 @@ function sessionFilePath(sessionId) {
   return join(dataDir(), "sessions", createHash("sha1").update(sessionId).digest("hex") + ".json");
 }
 function defaultSettings() {
-  return { quizMechanics: "choice", graphTools: true, autoExtract: true, promptOverrides: {} };
+  return { answerPlacement: "sidebar", quizMechanics: "choice", graphTools: true, autoExtract: true, promptOverrides: {} };
 }
 function newSessionState(sessionId, mode) {
   const now = (/* @__PURE__ */ new Date()).toISOString();

@@ -81,6 +81,8 @@ export interface QuestionFormProps {
   error: string | null
   onSubmit: (payload: AnswerPayload) => void
   onSkip?: () => void
+  /** Pin actions to the bottom of a height-limited inline dock; false for page-flow sidebars. */
+  stickyActions?: boolean
 }
 
 interface FormOption { label: string; value: string; description: string }
@@ -271,10 +273,11 @@ export function QuestionForm(props: QuestionFormProps) {
   const secondaryAction = kind === 'ask' ? (onSkip ?? (() => {})) : handleDontKnow
   const shownError = localError ?? error
 
-  // The dock limits its height in short windows, so validation and submission
-  // stay pinned to the visible bottom of the card while the question scrolls.
+  // The inline dock limits its height in short windows, so validation and
+  // submission stay pinned while the question scrolls. The sidebar card is in
+  // page flow instead; a sticky row there would float over the history below.
   const actionFooterStyle: CSSProperties = {
-    position: 'sticky', bottom: 0, zIndex: 1, background: T.card,
+    ...(props.stickyActions === false ? {} : { position: 'sticky', bottom: 0, zIndex: 1, background: T.card }),
     display: 'flex', flexDirection: 'column', gap: 8,
     paddingTop: 8, borderTop: '1px solid ' + T.borderSoft,
   }

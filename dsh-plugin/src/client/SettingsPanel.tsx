@@ -1,4 +1,4 @@
-/** Per-session settings: quiz mechanics, graph tools, auto extraction, prompt override status. */
+/** Per-session settings: answer placement, quiz mechanics, graph tools, auto extraction, prompt override status. */
 import { React, h } from './runtime'
 import type { ChangeEvent, CSSProperties } from 'react'
 import { errorMessage, saveSettings } from './api'
@@ -9,6 +9,11 @@ import { Badge, Hint, MONO, Note, T, cardStyle, sectionTitle } from './ui'
 const MECHANICS: Array<{ value: 'choice' | 'free'; title: string; description: string }> = [
   { value: 'choice', title: '选择题', description: '老师用选择题检查理解，作答时选择选项并给出信心。' },
   { value: 'free', title: '自由回忆', description: '老师让你用自己的话解释，训练主动回忆。' },
+]
+
+const PLACEMENTS: Array<{ value: 'sidebar' | 'inline'; title: string; description: string }> = [
+  { value: 'sidebar', title: '侧边作答', description: '题目显示在右侧边栏「答题记录」页签顶部，阅读对话的同时即可作答；有新题时会自动展开侧栏。' },
+  { value: 'inline', title: '会话内作答', description: '题目显示在输入框上方的作答卡片中，提交后结果仍在对话原位展示。' },
 ]
 
 const dividerStyle: CSSProperties = { height: 1, background: T.borderSoft }
@@ -52,6 +57,7 @@ export function SettingsPanel(props: { sessionId?: string }) {
   const { snapshot, store } = useSessionState(sessionId)
   const state = snapshot.state
   const settings: Settings = state && state.settings && typeof state.settings === 'object' ? state.settings : {}
+  const placement: 'sidebar' | 'inline' = settings.answerPlacement === 'inline' ? 'inline' : 'sidebar'
   const mechanics: 'choice' | 'free' = settings.quizMechanics === 'free' ? 'free' : 'choice'
   const graphTools = settings.graphTools !== false
   const autoExtract = settings.autoExtract !== false
@@ -97,6 +103,34 @@ export function SettingsPanel(props: { sessionId?: string }) {
     ),
     notice ? h(Note, { tone: notice.tone }, notice.text) : null,
     h('div', { style: { ...cardStyle, display: 'flex', flexDirection: 'column', gap: 12 } },
+      h('fieldset', { style: { border: 'none', padding: 0, margin: 0, minWidth: 0 } },
+        h('legend', { style: { padding: 0, fontSize: 13, fontWeight: 650, color: T.text, marginBottom: 6 } }, '作答区位置（answerPlacement）'),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+          PLACEMENTS.map((option) => {
+            const checked = placement === option.value
+            return h('label', {
+              key: option.value,
+              style: {
+                display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 10px', borderRadius: 8,
+                border: '1px solid ' + (checked ? T.accent : T.borderSoft),
+                background: checked ? T.ghostActive : T.base,
+                cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.75 : 1,
+              },
+            },
+              h('input', {
+                type: 'radio', name: uid + '-placement', value: option.value, checked, disabled: locked,
+                onChange: () => { if (!checked && !saving) void patch({ answerPlacement: option.value }, '作答区位置：' + option.title) },
+                style: { margin: '2px 0 0', accentColor: T.accent, flex: '0 0 auto' },
+              }),
+              h('span', { style: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 } },
+                h('span', { style: optionTitleStyle }, option.title, h('span', { style: { marginLeft: 6, fontFamily: MONO, fontSize: 11, fontWeight: 400, color: T.text3 } }, option.value)),
+                h('span', { style: optionDescStyle }, option.description),
+              ),
+            )
+          }),
+        ),
+      ),
+      h('div', { style: dividerStyle }),
       h('fieldset', { style: { border: 'none', padding: 0, margin: 0, minWidth: 0 } },
         h('legend', { style: { padding: 0, fontSize: 13, fontWeight: 650, color: T.text, marginBottom: 6 } }, '测验方式（quizMechanics）'),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },

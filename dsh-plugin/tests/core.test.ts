@@ -146,4 +146,14 @@ test('prompt override writes only valid segments and toggles effective text', ()
   writePromptOverride(key, null)
 })
 
+test('answer placement defaults to sidebar and round-trips the inline choice', () => {
+  assert.equal(defaultSettings().answerPlacement, 'sidebar')
+  const sessionId = uid(); const st = ensureSession(sessionId, 'learn')
+  assert.equal(st.settings.answerPlacement, 'sidebar')
+  st.settings.answerPlacement = 'inline'; saveSession(st)
+  assert.equal(loadSession(sessionId)!.settings.answerPlacement, 'inline')
+  st.settings.answerPlacement = 'sidebar'; saveSession(st)
+  assert.equal(loadSession(sessionId)!.settings.answerPlacement, 'sidebar')
+})
+
 test.after(() => { runtime().waiters.clear(); clearSessionCache(); rmSync(dir, { recursive: true, force: true }) })

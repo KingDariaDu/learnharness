@@ -7,6 +7,7 @@ import { HistoryPanel } from './AnswerReveal'
 import { ANSWER_STATUS_META, ANSWER_STATUS_ORDER, summarizeAnswers, filterAnswerRecords } from './answer-status'
 import type { AnswerFilter } from './answer-status'
 import { openAnswerSidebar } from './answer-sidebar'
+import { LearnHarnessDock } from './Dock'
 import { Button, ErrorNote, Hint, T, formatClock } from './ui'
 
 export const ANSWER_TAB_ID = 'learnharness-dsh-answers'
@@ -54,6 +55,7 @@ export function AnswerHistoryPanel(props: { sessionId?: string }) {
   const records = recordsOf(state)
   const pending = pendingOf(state)
   const pendingCallId = pending?.callId ?? ''
+  const placement: 'sidebar' | 'inline' = state?.settings?.answerPlacement === 'inline' ? 'inline' : 'sidebar'
   const counts = React.useMemo(() => summarizeAnswers(records, pendingCallId), [records, pendingCallId])
   const filtered = React.useMemo(() => filterAnswerRecords(records, filter, pendingCallId), [records, filter, pendingCallId])
   const answered = counts.all - counts.pending - counts.unanswered
@@ -93,7 +95,8 @@ export function AnswerHistoryPanel(props: { sessionId?: string }) {
             ? h(Hint, null, '正在读取本会话的答题记录…')
             : h(React.Fragment, null,
                 snapshot.error ? h(ErrorNote, { message: '刷新失败：' + snapshot.error + '（显示上次成功数据）', onRetry: () => { void store?.refresh() } }) : null,
-                pending ? h('div', {
+                placement === 'sidebar' ? h(LearnHarnessDock, { sessionId, surface: 'sidebar' }) : null,
+                pending && placement === 'inline' ? h('div', {
                   role: 'status',
                   style: {
                     display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '9px 11px',
@@ -143,9 +146,32 @@ export function AnswerSidebarShortcut(props: { sessionId?: string }) {
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
   const { snapshot } = useSessionState(sessionId)
   const state = snapshot.state
+  const pending = pendingOf(state)
+  const placement: 'sidebar' | 'inline' = state?.settings?.answerPlacement === 'inline' ? 'inline' : 'sidebar'
+  const lastAutoOpened = React.useRef('')
+
+  // Switching back to sidebar placement is another explicit request to reveal
+  // the tab for a still-pending question (closing it manually stays respected).
+  React.useEffect(() => {
+    if (placement !== 'sidebar') lastAutoOpened.current = ''
+  }, [placement])
+
+  // In sidebar placement the answer form lives in this tab. When a new question
+  // waits for input, reveal the tab once (wide panes keep the conversation visible).
+  React.useEffect(() => {
+    if (!sessionId || !state || !pending || placement !== 'sidebar') return
+    const callId = pending.callId
+    if (!callId || lastAutoOpened.current === callId) return
+    const timer = setTimeout(() => {
+      if (lastAutoOpened.current === callId) return
+      lastAutoOpened.current = callId
+      openAnswerSidebar(sessionId)
+    }, 180)
+    return () => clearTimeout(timer)
+  }, [sessionId, pending?.callId, placement, !!state])
+
   if (!sessionId || !state) return null
   const records = recordsOf(state)
-  const pending = pendingOf(state)
   const waiting = !!pending
   return h('button', {
     type: 'button', 'data-lh-answer-shortcut': '',

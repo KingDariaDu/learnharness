@@ -1,4 +1,4 @@
-/** Pending-question card docked above the composer in a conversation session. */
+/** Pending-question card for the inline composer dock or the answer sidebar. */
 import { React, h } from './runtime'
 import type { CSSProperties } from 'react'
 import { errorMessage, submitAnswer } from './api'
@@ -11,7 +11,7 @@ import { Badge, Button, T, kindLabel } from './ui'
 
 interface DockResult { callId: string; tool: string; question: PublicQuestion; answer: AnswerRecord }
 
-const dockCard: CSSProperties = {
+const inlineDockCard: CSSProperties = {
   boxSizing: 'border-box',
   // DSH's conversation.input.dock is a full-width, in-flow column above the
   // composer. Match the composer card's horizontal geometry so the question
@@ -24,6 +24,12 @@ const dockCard: CSSProperties = {
   // transcript, and the composer seat (about 280px) room in the viewport.
   maxHeight: 'clamp(180px, calc(100vh - 280px), 700px)',
   overflowY: 'auto', overscrollBehavior: 'contain',
+  border: '1px solid ' + T.border, borderRadius: 12,
+  background: T.card, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0,
+}
+
+const sidebarDockCard: CSSProperties = {
+  boxSizing: 'border-box', width: '100%', flex: 'none',
   border: '1px solid ' + T.border, borderRadius: 12,
   background: T.card, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0,
 }
@@ -53,7 +59,7 @@ function synthesizeAnswer(question: PublicQuestion, payload: AnswerPayload): Ans
   }
 }
 
-export function LearnHarnessDock(props: { sessionId?: string }) {
+export function LearnHarnessDock(props: { sessionId?: string; surface?: 'inline' | 'sidebar' }) {
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
   const { snapshot, store } = useSessionState(sessionId)
   const state = snapshot.state
@@ -104,12 +110,19 @@ export function LearnHarnessDock(props: { sessionId?: string }) {
 
   if (!sessionId) return null
 
+  // The host defaults to the sidebar placement. Each surface renders only when
+  // it owns the answer area, so the form never appears twice in one session.
+  const placement: 'sidebar' | 'inline' = state?.settings?.answerPlacement === 'inline' ? 'inline' : 'sidebar'
+  const surface: 'sidebar' | 'inline' = props.surface === 'sidebar' ? 'sidebar' : 'inline'
+  if (state && placement !== surface) return null
+  const cardStyle = surface === 'sidebar' ? sidebarDockCard : inlineDockCard
+
   if (result && (!pending || pendingCallId === result.callId)) {
     const resultQuestion: PublicQuestion = result.question && typeof result.question === 'object'
       ? result.question
       : { id: '', kind: 'ask', question: '', mode: 'text', options: [] }
     const skipped = result.answer && result.answer.dismissed === true
-    return h('div', Object.assign({ style: dockCard, 'aria-busy': submitting }, dockAttrs('result')),
+    return h('div', Object.assign({ style: cardStyle, 'aria-busy': submitting }, dockAttrs('result')),
       h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 } },
         h(Badge, { tone: skipped ? 'neutral' : 'success' }, skipped ? '已跳过' : '已提交'),
         h(Badge, { tone: 'neutral' }, kindLabel(result.tool, resultQuestion.kind)),
@@ -123,7 +136,7 @@ export function LearnHarnessDock(props: { sessionId?: string }) {
   }
 
   if (pending && pending.question) {
-    return h('div', Object.assign({ style: dockCard, 'aria-busy': submitting }, dockAttrs('pending')),
+    return h('div', Object.assign({ style: cardStyle, 'aria-busy': submitting }, dockAttrs('pending')),
       h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 } },
         h(Badge, { tone: 'info' }, '待作答'),
         h(Badge, { tone: 'neutral' }, kindLabel(pending.tool, pending.question.kind)),
@@ -138,6 +151,7 @@ export function LearnHarnessDock(props: { sessionId?: string }) {
         error,
         onSubmit: (payload: AnswerPayload) => { void send(payload) },
         onSkip: () => { void send({ dismissed: true }) },
+        stickyActions: surface === 'inline',
       }),
     )
   }
