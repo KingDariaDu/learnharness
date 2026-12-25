@@ -2,7 +2,7 @@
 
 这是 [LearnHarness](https://github.com/amosblomqvist/learnharness) 的原生 DSH 移植，位于 fork [`KingDariaDu/learnharness`](https://github.com/KingDariaDu/learnharness) 的 `dsh-port` 分支。移植基于上游 **v0.9.2 / 36068401**；教学法、提示词和核心题目规则来自原项目，运行时、工具协议、持久化与界面改接 DeepSeek Harness。
 
-> 状态：**0.1.0，已验证的移植版**，不是上游官方发布，也没有发布到 npm。许可沿用上游 **AGPL-3.0-only**，见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+> 状态：**0.1.0，已验证的移植版**（支持 DSH 0.3.0-rc.4 与 0.4.0-alpha.1），不是上游官方发布，也没有发布到 npm。许可沿用上游 **AGPL-3.0-only**，见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
 ## 它提供什么
 
@@ -34,9 +34,9 @@
 
 运行时只有一份 PDF 依赖 `pdfjs-dist ^6.3.289`；其他宿主能力由 DSH 提供。`build.mjs` 用仓库根目录的 esbuild 构建三个 bundle。
 
-## 安装（在 DSH 0.3.0-rc.4 上实测）
+## 安装（在 DSH 0.3.0-rc.4 与 0.4.0-alpha.1 上实测）
 
-测试环境：Windows、Node v26.14.0、DSH 0.3.0-rc.4、独立 `DSH_HOME`。
+测试环境：Windows、Node v26.14.0（构建/测试工具链）、DSH 0.3.0-rc.4 与 0.4.0-alpha.1、独立 `DSH_HOME`。`dsh-plugin/package.json` 的 `engines.dsh` 声明为 `^0.3.0-rc.4 || ^0.4.0-alpha.1`。
 
 1. 获取 fork 与本分支：
 
@@ -93,13 +93,14 @@
 - 上游提示词中的 `ls` / `find` 由适配说明改指 `glob`；`show_image` 改指 `read_image`。没有 `query_sessions` / `grep_sessions`；改用当前会话、图谱读者与内置文件/网页工具。
 - 不使用 DSH 内置 `ask_user_question`（避免与本题卡冲突）；学习/练习 preset 没有挂 DSH 的 plan mode。上下文压缩用 DSH 的 `compaction-basic` / `compact` / tool-result-pruner，不搬上游自研压缩。
 
-## 验证记录（2026-12-20/21）
+## 验证记录（2026-12-20/21/25）
 
 - **类型与构建**：`tsc --noEmit` 通过；`node build.mjs` 生成 host/preset/client 三份 bundle。
 - **自动测试**：`node ..\node_modules\tsx\dist\cli.mjs --test tests\*.test.ts` → **18/18 通过**。覆盖作答区位置默认值与 `inline`/`sidebar` 持久化、提示词组合/覆盖、评分与洗牌、非法出题拒绝、多选/Other/dontKnow/explain 承诺、自由回忆模式、阶段推进与 Mermaid 拒环、练习答案不泄露、图谱合并去重、research mock 服务、demo/visual 生成落盘、真实 3 页 PDF 文本抽取和扫描 PDF 无文本报告；另有 3 项纯函数测试覆盖答题状态分类、汇总和筛选（待作答/未作答/正确/错误/我不知道/已跳过/未评分）。
-- **真实模型端到端（隔离 profile，DeepSeek-V4.1-Flash）**：学习会话完成开场探底→UI 答题/订正→自动连续追问→`probe_done`→13 节点/17 条边的 `plan_init`→接受计划进入教学→题卡问答；宿主重启后挂起题仍可答并唤醒模型。自动抽取后图谱达到 18 节点/12 条推理链。
-- **真实练习端到端**：从 UI 创建练习会话并显示活动题；经作答窗提交思路后模型调用 `conclude`，落盘 `outcome=solved`、判定、作答记录与参考解答；活动期间 API 状态未暴露参考解答，结束后在练习面板展示。
-- **真实界面**：headless Edge 加载 DSH Web GUI，检查学习台、计划图、答案卡、练习面板与自定义题卡，无页面脚本错误；在隔离 DSH 的已保存待作答题卡会话中验证侧栏入口显示「答题记录 2」，点击打开右侧页签，显示 2 题汇总与 3 个筛选项（全部 2 / 待作答 1 / 已跳过 1），筛选与展开历史详情正常；906×629 下页签宽度 449、无横向溢出，无脚本错误。另验证了作答区位置：旧状态文件缺省时自动落到侧边模式并展开侧栏，作答表单仅出现在侧栏内（4 个选项、1 个文本框）；调用设置切到 `inline` 后侧栏表单消失、输入框上方出现唯一表单；设置面板单选框同样可切到 `inline` 再切回 `sidebar`，非法值返回 400。以上界面与接口验证没有调用模型。同时验证各 `/api/learnharness/*` 路由的登录态访问。
+- **DSH 0.4.0-alpha.1 无模型兼容验证（2026-12-25，Windows / 独立 `DSH_HOME`）**：加宽 `engines.dsh` 后，DSH 0.4.0-alpha.1 在隔离 profile 中加载 bundle；桌面 profile 重新启用后 host 与学习/练习 preset 三行均为 `active`。隔离 Web 实例的 `GET /api/learnharness/health` 返回 200 `{ok:true, plugin:"learnharness-dsh", version:"0.1.0"}`；带旧状态 fixture 的会话正常打开学习台与答题记录，显示 2 题汇总和「全部 / 待作答 / 已跳过」筛选，筛选项可点击。默认侧边作答时唯一题卡在右侧栏；在 0.4 的设置面板中切到 `inline` 后，唯一题卡移到会话输入区上方，再切回 `sidebar` 恢复，状态持久化成功；页面无脚本错误。0.4 本轮未重跑真实模型教学/练习闭环，模型工具与提示词的调用面依据宿主源码契约核对。
+- **真实模型端到端（DSH 0.3.0-rc.4，隔离 profile，DeepSeek-V4.1-Flash）**：学习会话完成开场探底→UI 答题/订正→自动连续追问→`probe_done`→13 节点/17 条边的 `plan_init`→接受计划进入教学→题卡问答；宿主重启后挂起题仍可答并唤醒模型。自动抽取后图谱达到 18 节点/12 条推理链。
+- **真实练习端到端（DSH 0.3.0-rc.4）**：从 UI 创建练习会话并显示活动题；经作答窗提交思路后模型调用 `conclude`，落盘 `outcome=solved`、判定、作答记录与参考解答；活动期间 API 状态未暴露参考解答，结束后在练习面板展示。
+- **真实界面（DSH 0.3.0-rc.4）**：headless Edge 加载 DSH Web GUI，检查学习台、计划图、答案卡、练习面板与自定义题卡，无页面脚本错误；在隔离 DSH 的已保存待作答题卡会话中验证侧栏入口显示「答题记录 2」，点击打开右侧页签，显示 2 题汇总与 3 个筛选项（全部 2 / 待作答 1 / 已跳过 1），筛选与展开历史详情正常；906×629 下页签宽度 449、无横向溢出，无脚本错误。另验证了作答区位置：旧状态文件缺省时自动落到侧边模式并展开侧栏，作答表单仅出现在侧栏内（4 个选项、1 个文本框）；调用设置切到 `inline` 后侧栏表单消失、输入框上方出现唯一表单；设置面板单选框同样可切到 `inline` 再切回 `sidebar`，非法值返回 400。以上界面与接口验证没有调用模型。同时验证各 `/api/learnharness/*` 路由的登录态访问。
 - **辅助能力边界**：`research`、`demo`、`visual` 以 mock 的 `ctx.web` / `ctx.llm` 验证协议和落盘，本次没有用真实模型逐项跑这三个工具；`pdf` 用仓库真实 PDF fixture 调用了 pdfjs 文本抽取。自动图谱抽取、学习/练习闭环为真实模型验证。
 
 ## 与桌面版的已知差异
@@ -108,7 +109,7 @@
 - 没有上游 SQLite 会话索引、`query_sessions` 或 `grep_sessions`；`18-saved-session-evidence.md` 提示词不启用。图谱/教学状态存 JSON 文件；提示词覆盖也存当前数据目录。
 - `research`、`pdf`、`demo`、`visual` 在单次工具调用内同步完成并返回结果，不是后台 job，也没有后续主动消息。`research` 最多取 5 个搜索候选、读取前 3 个来源（整体约 24k 字符）；`pdf` 只做无 OCR 的文本抽取（最多 60 页、整体约 28k 字符），不渲染图像；`demo` / `visual` 为单次 LLM 生成（有 HTML/SVG 形状校验），没有上游的多轮渲染检查/审阅。
 - 没有笔记导入 UI 或笔记向量/全文搜索；图谱手动导入目前是宿主 API（`POST /api/learnharness/graph/findings`），自动抽取来自已记录的学习问答。
-- 仅验证 Windows + DSH 0.3.0-rc.4 + Node 26.14.0；Linux/macOS 未测试。PDF 文本抽取可能输出 `standardFontDataUrl` 警告，实测不影响 fixture 文本读取。
+- 仅验证 Windows：DSH 0.3.0-rc.4（含真实模型教学/练习端到端）与 DSH 0.4.0-alpha.1（无模型加载、界面、设置与宿主路由验证）；工具链 Node 26.14.0。Linux/macOS 未测试。PDF 文本抽取可能输出 `standardFontDataUrl` 警告，实测不影响 fixture 文本读取。
 - 包为 `private: true` 的本地/Git 分发源码包，未发布 npm；没有上游官方背书。
 
 ## 开发与测试

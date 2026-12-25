@@ -26,7 +26,7 @@
     "pdfjs-dist": "^6.3.289"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.3.0-rc.4 || ^0.4.0-alpha.1"
   },
   "scripts": {
     "build": "node build.mjs",
