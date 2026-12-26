@@ -16,6 +16,7 @@
 - **提示词工作台**：原样迁入上游 24 段提示词到 `prompts/`；学习台逐段查看默认内容、启用/禁用覆盖、编辑并保存覆盖，运行时按 `\n\n---\n\n` 组合。`18-saved-session-evidence.md` 因没有原 SQLite 会话搜索而排除。
 - **辅助能力**：DSH 内置文件/搜索/网页工具；`research`（联网搜索+阅读来源）、`pdf`（真实 pdfjs 文本抽取）、`demo`（离线单文件交互 HTML）、`visual`（SVG）。生成物落盘并通过工作台展示。
 - **原生界面**：会话里的「学习」标签页（`conversation.view`），内分 学习 / 练习 / 知识图谱 / 提示词 / 设置；六类教学工具的自定义安全题卡（`tool.call.toolview`）。
+- **仅 LearnHarness 模式激活**：学习台、待作答题卡、答题记录侧栏和头部快捷入口只在当前会话的 `agentPreset` 投影为 `learnharness`（LearnHarness 学习）或 `learnharness-practice`（LearnHarness 练习）时显示。其他模式（标准 / 聊天 / PTC / 极简 / 创造）不注册顶层的「学习」标签页、不挂载任何 LearnHarness 状态组件，也不发 `/api/learnharness/*` 请求；宿主专属提示词与工具仍只由两个 LearnHarness preset 装载。DSH 的 `conversation.view` 与右侧栏页签类型是全局注册表，因此按当前主会话动态注册/卸载，所有会话槽位也各自 fail-closed。
 - **作答区位置可选**：学习台「设置」→「作答区位置（`answerPlacement`）」可在**侧边作答**与**会话内作答**间切换，设置只作用于当前 LearnHarness 会话并立即生效。默认 **`sidebar`（侧边作答）**：交互式作答卡片显示在右侧边栏「答题记录」页签顶部，阅读对话时可直接作答；有新题时会自动展开侧栏，手动关闭后不会反复弹出，直到下一道新题或重新选择侧边模式。`inline`（会话内作答）：作答卡片位于输入框上方、与输入框同宽（`conversation.input.dock`），窗口较矮时卡片内部滚动，提交/跳过与校验信息固定在卡片底部。同一会话只在所选位置渲染一份作答表单。
 - **侧栏答题记录**：DSH 右侧边栏的「答题记录」页签（`sidebarRightTabs` + `sidebar.right.pane.tab`）展示**当前会话**全部题卡，顶部汇总并可按「全部 / 待作答 / 正确 / 错误 / 我不知道 / 已跳过 / 未评分 / 未作答」筛选；点开题目可看题干、自己的作答与思考、正确答案和解析，随学习状态实时刷新。会话头部有「答题记录 N」快捷入口，学习页答题历史旁有「在侧栏查看」按钮，右侧栏引导页也提供该页签。
 - **安装与数据隔离**：DSH bundle 补丁提供 `LearnHarness 学习` 与 `LearnHarness 练习` 两个 agent preset；状态按会话存于独立数据目录，不写入 DSH 会话 DB，也不带任何上游 golden-data/真实用户数据。
@@ -93,10 +94,12 @@
 - 上游提示词中的 `ls` / `find` 由适配说明改指 `glob`；`show_image` 改指 `read_image`。没有 `query_sessions` / `grep_sessions`；改用当前会话、图谱读者与内置文件/网页工具。
 - 不使用 DSH 内置 `ask_user_question`（避免与本题卡冲突）；学习/练习 preset 没有挂 DSH 的 plan mode。上下文压缩用 DSH 的 `compaction-basic` / `compact` / tool-result-pruner，不搬上游自研压缩。
 
-## 验证记录（2026-12-20/21/25）
+## 验证记录（2026-12-20/21/25/26）
 
 - **类型与构建**：`tsc --noEmit` 通过；`node build.mjs` 生成 host/preset/client 三份 bundle。
-- **自动测试**：`node ..\node_modules\tsx\dist\cli.mjs --test tests\*.test.ts` → **18/18 通过**。覆盖作答区位置默认值与 `inline`/`sidebar` 持久化、提示词组合/覆盖、评分与洗牌、非法出题拒绝、多选/Other/dontKnow/explain 承诺、自由回忆模式、阶段推进与 Mermaid 拒环、练习答案不泄露、图谱合并去重、research mock 服务、demo/visual 生成落盘、真实 3 页 PDF 文本抽取和扫描 PDF 无文本报告；另有 3 项纯函数测试覆盖答题状态分类、汇总和筛选（待作答/未作答/正确/错误/我不知道/已跳过/未评分）。
+- **自动测试**：`node ..\node_modules\tsx\dist\cli.mjs --test tests\*.test.ts` → **20/20 通过**。覆盖作答区位置默认值与 `inline`/`sidebar` 持久化、提示词组合/覆盖、评分与洗牌、非法出题拒绝、多选/Other/dontKnow/explain 承诺、自由回忆模式、阶段推进与 Mermaid 拒环、练习答案不泄露、图谱合并去重、research mock 服务、demo/visual 生成落盘、真实 3 页 PDF 文本抽取和扫描 PDF 无文本报告；另有 3 项纯函数测试覆盖答题状态分类、汇总和筛选（待作答/未作答/正确/错误/我不知道/已跳过/未评分）。
+- **模式门控单测**：只接受两个精确的 LearnHarness preset id（拒绝空值、显示名和其他模式）；会话观察器跟随主会话选择及同一草稿内 `agentPreset` 的原位变化，不订阅非当前会话，切换时释放旧订阅，卸载后不再回调。
+- **DSH 0.4.0-alpha.1 模式隔离与界面（2026-12-26，隔离 profile，headless Edge 1500×1050，本地确定性 OpenAI-compatible mock 模型）**：空白草稿的七种预设均可在选择器中切换；五个非 LearnHarness 模式（标准 / 聊天 / PTC / 极简 / 创造）选择及来回切换时不出现「学习」或「答题记录」、无 LearnHarness DOM、不发 `/api/learnharness/*`。逐一实际发送消息并完成模拟回复后，普通会话只显示「对话 / 轨迹」，数据目录未增状态文件、LearnHarness API 为零，模型的工具列表只有 DSH 内置工具，没有 `probe`/`quiz`/`plan_init`/`problem` 等 LearnHarness 工具。新建 LearnHarness 学习/练习会话发送同样模拟消息后，「学习」标签页与「答题记录」入口出现，分别收到专属工具（`probe`/`probe_done`、`problem`/`conclude`），宿主生成独立状态（mode `learn`/`practice`、phase `probe`），状态 API 从草稿期的 404 到激活期的 200。另在已有真实微积分题卡 fixture 与上述普通/新建 LearnHarness 会话间连续切换 12 次（包括右侧「答题记录」已打开且有待作答题卡），UI、状态请求按当前 preset 挂载/卸载，普通会话阶段仍零 LearnHarness 请求，全程无 pageerror。动态注册/卸载 `conversation.view` 延后到微任务执行，规避 DSH 0.4 `restoreView` 在切换瞬间同步刷新已失效 draft binding 的异常。这里的 mock 只验证 DSH 集成与模式门控，不评价模型教学质量；0.3 的真实 DeepSeek 教学/练习闭环记录保留在下方。
 - **DSH 0.4.0-alpha.1 无模型兼容验证（2026-12-25，Windows / 独立 `DSH_HOME`）**：加宽 `engines.dsh` 后，DSH 0.4.0-alpha.1 在隔离 profile 中加载 bundle；桌面 profile 重新启用后 host 与学习/练习 preset 三行均为 `active`。隔离 Web 实例的 `GET /api/learnharness/health` 返回 200 `{ok:true, plugin:"learnharness-dsh", version:"0.1.0"}`；带旧状态 fixture 的会话正常打开学习台与答题记录，显示 2 题汇总和「全部 / 待作答 / 已跳过」筛选，筛选项可点击。默认侧边作答时唯一题卡在右侧栏；在 0.4 的设置面板中切到 `inline` 后，唯一题卡移到会话输入区上方，再切回 `sidebar` 恢复，状态持久化成功；页面无脚本错误。0.4 本轮未重跑真实模型教学/练习闭环，模型工具与提示词的调用面依据宿主源码契约核对。
 - **真实模型端到端（DSH 0.3.0-rc.4，隔离 profile，DeepSeek-V4.1-Flash）**：学习会话完成开场探底→UI 答题/订正→自动连续追问→`probe_done`→13 节点/17 条边的 `plan_init`→接受计划进入教学→题卡问答；宿主重启后挂起题仍可答并唤醒模型。自动抽取后图谱达到 18 节点/12 条推理链。
 - **真实练习端到端（DSH 0.3.0-rc.4）**：从 UI 创建练习会话并显示活动题；经作答窗提交思路后模型调用 `conclude`，落盘 `outcome=solved`、判定、作答记录与参考解答；活动期间 API 状态未暴露参考解答，结束后在练习面板展示。
@@ -109,7 +112,7 @@
 - 没有上游 SQLite 会话索引、`query_sessions` 或 `grep_sessions`；`18-saved-session-evidence.md` 提示词不启用。图谱/教学状态存 JSON 文件；提示词覆盖也存当前数据目录。
 - `research`、`pdf`、`demo`、`visual` 在单次工具调用内同步完成并返回结果，不是后台 job，也没有后续主动消息。`research` 最多取 5 个搜索候选、读取前 3 个来源（整体约 24k 字符）；`pdf` 只做无 OCR 的文本抽取（最多 60 页、整体约 28k 字符），不渲染图像；`demo` / `visual` 为单次 LLM 生成（有 HTML/SVG 形状校验），没有上游的多轮渲染检查/审阅。
 - 没有笔记导入 UI 或笔记向量/全文搜索；图谱手动导入目前是宿主 API（`POST /api/learnharness/graph/findings`），自动抽取来自已记录的学习问答。
-- 仅验证 Windows：DSH 0.3.0-rc.4（含真实模型教学/练习端到端）与 DSH 0.4.0-alpha.1（无模型加载、界面、设置与宿主路由验证）；工具链 Node 26.14.0。Linux/macOS 未测试。PDF 文本抽取可能输出 `standardFontDataUrl` 警告，实测不影响 fixture 文本读取。
+- 仅验证 Windows：DSH 0.3.0-rc.4（含真实模型教学/练习端到端）与 DSH 0.4.0-alpha.1（无真实模型凭据；加载、界面、设置、宿主路由，以及本地 mock 模型下的实际消息与模式隔离验证）；工具链 Node 26.14.0。Linux/macOS 未测试。PDF 文本抽取可能输出 `standardFontDataUrl` 警告，实测不影响 fixture 文本读取。
 - 包为 `private: true` 的本地/Git 分发源码包，未发布 npm；没有上游官方背书。
 
 ## 开发与测试

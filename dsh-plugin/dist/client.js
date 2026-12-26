@@ -3746,31 +3746,78 @@ function AnswerSidebarShortcut(props) {
   );
 }
 
+// src/client/session-scope.ts
+function isLearnHarnessPreset(value) {
+  return value === "learnharness" || value === "learnharness-practice";
+}
+function observeLearnHarnessPresence(ctx, onChange) {
+  let active = false;
+  let disposed = false;
+  let face;
+  let stopPreset = () => {
+  };
+  const sync = () => {
+    if (disposed) return;
+    const current = ctx.uiSession.adapter.current.getSnapshot();
+    const sessionId = typeof current?.key === "string" && current.key ? current.key : "";
+    const binding = sessionId ? ctx.sessions.binding(sessionId) : void 0;
+    const projections = binding?.session?.projections;
+    const nextFace = projections && typeof projections.faceOf === "function" ? projections.faceOf("agentPreset") : void 0;
+    if (nextFace !== face) {
+      stopPreset();
+      face = nextFace;
+      stopPreset = nextFace && typeof nextFace.subscribe === "function" ? nextFace.subscribe(sync) : () => {
+      };
+    }
+    let preset;
+    try {
+      preset = face?.getSnapshot();
+    } catch {
+      preset = void 0;
+    }
+    const next = isLearnHarnessPreset(preset);
+    if (next !== active) {
+      active = next;
+      onChange(active);
+    }
+  };
+  const stopCurrent = ctx.uiSession.adapter.current.subscribe(sync);
+  sync();
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    stopCurrent();
+    stopPreset();
+    face = void 0;
+  };
+}
+
 // src/client/index.tsx
 var SAFE_TOOL_KEYS = ["quiz", "explain", "probe", "recall", "problem", "conclude"];
+function isCurrentScopeLearnHarness(props) {
+  return typeof props.useProjection === "function" && isLearnHarnessPreset(props.useProjection("agentPreset"));
+}
 function View(props) {
+  if (!isCurrentScopeLearnHarness(props)) return null;
   return h(ErrorBoundary, { fallbackLabel: "\u5B66\u4E60\u5DE5\u4F5C\u53F0" }, h(LearnHarnessView, props));
 }
 function Dock(props) {
+  if (!isCurrentScopeLearnHarness(props)) return null;
   return h(ErrorBoundary, { fallbackLabel: "\u5F85\u4F5C\u7B54\u9898\u5361" }, h(LearnHarnessDock, props));
 }
 function ToolView(props) {
   return h(ErrorBoundary, { fallbackLabel: "\u5B66\u4E60\u5DE5\u5177\u5361\u7247" }, h(SafeLearningTool, props));
 }
 function AnswerSidebarView(props) {
+  if (!isCurrentScopeLearnHarness(props)) return null;
   return h(ErrorBoundary, { fallbackLabel: "\u7B54\u9898\u8BB0\u5F55\u4FA7\u680F" }, h(AnswerHistoryPanel, props));
 }
 function HeaderAnswersShortcut(props) {
+  if (!isCurrentScopeLearnHarness(props)) return null;
   return h(ErrorBoundary, { fallbackLabel: "\u7B54\u9898\u8BB0\u5F55\u5165\u53E3" }, h(AnswerSidebarShortcut, props));
 }
-var inject = ["slots", "sidebarRightTabs", "sidebarRight"];
+var inject = ["slots", "sidebarRightTabs", "sidebarRight", "sessions", "uiSession"];
 function apply(ctx) {
-  ctx.slots.inject("conversation.view", () => ctx.slots.register({
-    name: "conversation.view",
-    id: "learnharness",
-    order: 30,
-    label: () => "\u5B66\u4E60"
-  }, View));
   ctx.slots.inject("conversation.input.dock", () => ctx.slots.register({
     name: "conversation.input.dock",
     id: "learnharness-answer-dock",
@@ -3781,17 +3828,6 @@ function apply(ctx) {
       yield ctx.slots.register({ name: "tool.call.toolview", key }, ToolView);
     }
   });
-  ctx.effect(() => ctx.sidebarRightTabs.register({
-    id: ANSWER_TAB_ID,
-    kind: ANSWER_TAB_KIND,
-    title: () => ANSWER_TAB_TITLE,
-    guide: [{
-      id: "answers",
-      order: 70,
-      title: () => ANSWER_TAB_TITLE,
-      description: () => "\u67E5\u770B\u672C\u4F1A\u8BDD\u5168\u90E8\u9898\u5361\u3001\u4F5C\u7B54\u4E0E\u89E3\u6790"
-    }]
-  }), "learnharness: answer sidebar tab");
   ctx.slots.inject("sidebar.right.pane.tab", () => ctx.slots.register({
     name: "sidebar.right.pane.tab",
     key: ANSWER_TAB_ID
@@ -3807,6 +3843,88 @@ function apply(ctx) {
     id: "learnharness-answer-records",
     order: 40
   }, HeaderAnswersShortcut));
+  ctx.effect(() => {
+    let disposeSurface;
+    let wantedActive = false;
+    let scheduled = false;
+    let disposed = false;
+    const mountSurface = () => {
+      const cleanups = [];
+      const cleanup = () => {
+        while (cleanups.length > 0) {
+          try {
+            cleanups.pop()?.();
+          } catch (error) {
+            console.error("[learnharness-dsh] preset surface cleanup failed:", error);
+          }
+        }
+      };
+      try {
+        cleanups.push(ctx.slots.inject("conversation.view", () => ctx.slots.register({
+          name: "conversation.view",
+          id: "learnharness",
+          order: 30,
+          label: () => "\u5B66\u4E60"
+        }, View)));
+        cleanups.push(ctx.sidebarRightTabs.register({
+          id: ANSWER_TAB_ID,
+          kind: ANSWER_TAB_KIND,
+          title: () => ANSWER_TAB_TITLE,
+          guide: [{
+            id: "answers",
+            order: 70,
+            title: () => ANSWER_TAB_TITLE,
+            description: () => "\u67E5\u770B\u672C\u4F1A\u8BDD\u5168\u90E8\u9898\u5361\u3001\u4F5C\u7B54\u4E0E\u89E3\u6790"
+          }]
+        }));
+        return cleanup;
+      } catch (error) {
+        cleanup();
+        throw error;
+      }
+    };
+    const applyPresetState = () => {
+      if (wantedActive === (disposeSurface !== void 0)) return;
+      if (!wantedActive) {
+        const dispose = disposeSurface;
+        disposeSurface = void 0;
+        try {
+          dispose?.();
+        } catch (error) {
+          console.error("[learnharness-dsh] preset surface cleanup failed:", error);
+        }
+        return;
+      }
+      try {
+        disposeSurface = mountSurface();
+      } catch (error) {
+        disposeSurface = void 0;
+        console.error("[learnharness-dsh] preset surface mount failed:", error);
+      }
+    };
+    const setPresetEnabled = (enabled) => {
+      wantedActive = enabled;
+      if (scheduled || disposed) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (!disposed) applyPresetState();
+      });
+    };
+    let stopPresence;
+    try {
+      stopPresence = observeLearnHarnessPresence(ctx, setPresetEnabled);
+    } catch (error) {
+      console.error("[learnharness-dsh] preset gate failed:", error);
+    }
+    return () => {
+      disposed = true;
+      stopPresence?.();
+      const dispose = disposeSurface;
+      disposeSurface = void 0;
+      dispose?.();
+    };
+  }, "learnharness-dsh: preset-gated learner surfaces");
 }
 module.exports = { inject, apply };
 
